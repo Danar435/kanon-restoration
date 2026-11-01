@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 SOURCE_SIZE = 688
 
 # Needed for Gnome to work properly
