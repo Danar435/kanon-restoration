@@ -33,6 +33,8 @@ Download the patch installer corresponding to your operating system from the [re
 
 Run the installer and select the game installation directory, which is usually `C:\Program Files (x86)\Steam\steamapps\common\Kanon`. Configure the optional settings and press `Start`! The opacity of the textbox has to be set during the installation, where you can choose between 0% (transparent) and 100% (solid) or anywhere in-between, with 10% increments. In-game, the option "Window Transparency" under "Text1" must be set to "Solid".
 
+The "PS2 Voices" option replaces the voice lines that the Steam version took from the PSP re-recordings with their PS2 Best Edition (SLPM-65842) takes, for consistent performances. Shiori's lines are replaced too unless "Keep Steam Shiori" is enabled, as the PS2 version uses a different voice actress. Yuuichi stays as in the Steam version, since he isn't voiced on PS2. The original voice archives are backed up as `*-backup.PAK` in `files/voice`, so the voice options can be changed by running the installer again.
+
 The installer should download the source files automatically from GitHub's servers. Make sure that you have at least 1.5 GB of available space on the machine.
 
 If everything goes accordingly, the installer should finish with a SUCCESS message. You can then close it and run Kanon. If you want to change any of the optional settings afterwards, you can just run the installer again. If you are happy with the patch, then you can delete the installer and the leftover assets alongside the installer.

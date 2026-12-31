@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 VERSION = "1.0.2"
-SOURCE_SIZE = 688
+SOURCE_SIZE = 786
 
 # Needed for Gnome to work properly
 os.environ['GTK_THEME'] = 'Adwaita:light'
@@ -48,6 +48,9 @@ def main():
     pak_list = [ "bgcg", "charcg", "manual_deck", "manual", 
                 "othcg", "parts", "script", "syscg", ]
 
+    # Voice paks, in files/voice
+    voice_paks = [ "voice", "voice1", "sysvoice", ]
+
     # Set up the parser
     parser = GooeyParser()
 
@@ -76,6 +79,20 @@ def main():
                          widget='BlockCheckbox', 
                          default=False,
                          gooey_options={'checkbox_label': ' Enable'})
+    options.add_argument('-v', '--ps2-voices',
+                         metavar='PS2 Voices',
+                         help="Use the PS2 Best Edition voices instead of the PSP re-recordings",
+                         action="store_true",
+                         widget='BlockCheckbox',
+                         default=False,
+                         gooey_options={'checkbox_label': ' Enable'})
+    options.add_argument('-s', '--steam-shiori',
+                         metavar='Keep Steam Shiori',
+                         help="With PS2 Voices, keep Shiori's Steam voice actress",
+                         action="store_true",
+                         widget='BlockCheckbox',
+                         default=False,
+                         gooey_options={'checkbox_label': ' Enable'})
 
     args = parser.parse_args()
     input = Path(args.path)
@@ -92,7 +109,7 @@ def main():
 
     # Set up progress variables
     progress = 0
-    total = len(pak_list) + 1
+    total = len(pak_list) + 1 + len(voice_paks)
 
     # Download the source
     if not source.exists():
@@ -170,6 +187,17 @@ def main():
     progress += 1
     repack(pakutil, source / "textbox-files" / args.textbox , input, "parts", progress, total)
 
+    # Voices, always rebuilt from the untouched backup so the options can be toggled
+    print("Processing voices...", flush=True)
+    voice_sets = []
+    if args.ps2_voices:
+        voice_sets.append("ps2")
+        if not args.steam_shiori:
+            voice_sets.append("shiori")
+    for i in voice_paks:
+        progress += 1
+        repack_voice(pakutil, source / "voice-files", input, i, voice_sets, progress, total)
+
     # Remove overlays in characters pak
     print("Fixing CHARCG.PAK...", flush=True)
     with open(input / "files" / "image" / "CHARCG.PAK", "r+b") as file:
@@ -216,6 +244,53 @@ def repack(pakutil, source, input, file, progress, total):
         pak_output
         ], creationflags=no_term)
     shutil.move(pak_output, pak_source)
+
+def repack_voice(pakutil, source, input, file, sets, progress, total):
+    # Define paths
+    pak = f"{file.upper()}.PAK"
+    pak_live = Path(f"{input}/files/voice/{pak}")
+    pak_backup = Path(f"{input}/files/voice/{file.upper()}-backup.PAK")
+    folders = [source / s / f"{file}-done" for s in sets]
+    folders = [f for f in folders if f.exists()]
+
+    # Error catching
+    if not pak_live.exists():
+        print(f"[ERROR] {pak} not found!", flush=True)
+        print("Please verify game files within Steam and run the patch again.", flush=True)
+        sys.exit(1)
+
+    # Nothing to do: restore the original if an earlier run replaced it
+    if not folders:
+        if pak_backup.exists():
+            print(f"Restoring file {progress}/{total}: {pak}...", flush=True)
+            shutil.copy(pak_backup, pak_live)
+        else:
+            print(f"Skipping file {progress}/{total}: {pak}...", flush=True)
+        return
+
+    if not pak_backup.exists():
+        shutil.copy(pak_live, pak_backup)
+
+    # Merge the selected sets into one folder for a single pakutil pass
+    merged = Path(f"{input}/files/voice/{file}-temp")
+    shutil.rmtree(merged, ignore_errors=True)
+    merged.mkdir()
+    for f in folders:
+        shutil.copytree(f, merged, dirs_exist_ok=True)
+
+    print(f"Repacking file {progress}/{total}: {pak}...", flush=True)
+    result = subprocess.run([
+        os.path.join('.', pakutil),
+        pak_backup,
+        'replace', '-b',
+        merged,
+        pak_live
+        ], creationflags=no_term)
+    shutil.rmtree(merged, ignore_errors=True)
+
+    if result.returncode != 0:
+        print(f"[ERROR] Failed to repack {pak}!", flush=True)
+        sys.exit(1)
 
 if __name__ == '__main__':
     main()
